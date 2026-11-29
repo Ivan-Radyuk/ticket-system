@@ -28,7 +28,9 @@
         {
           "expr": "application_operations_total",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {
@@ -86,7 +88,9 @@
         {
           "expr": "application_operations_success_total",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {
@@ -144,7 +148,9 @@
         {
           "expr": "application_operations_error_total",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {
@@ -202,7 +208,9 @@
         {
           "expr": "application_tickets_sold_total",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {
@@ -260,7 +268,9 @@
         {
           "expr": "application_tickets_rejected_total",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {
@@ -319,19 +329,25 @@
           "expr": "application_operations_total",
           "legendFormat": "всего операций",
           "refId": "A",
-          "format": "time_series"
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_operations_success_total",
           "legendFormat": "успешных операций",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "B",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_operations_error_total",
           "legendFormat": "ошибок",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "C",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         }
       ],
       "options": {
@@ -422,13 +438,17 @@
           "expr": "application_operations_duration_seconds_max",
           "legendFormat": "максимум",
           "refId": "A",
-          "format": "time_series"
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_operations_duration_seconds_sum / application_operations_duration_seconds_count",
           "legendFormat": "среднее",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "B",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         }
       ],
       "options": {
@@ -519,19 +539,25 @@
           "expr": "application_tickets_sold_total",
           "legendFormat": "продано билетов",
           "refId": "A",
-          "format": "time_series"
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_tickets_cancelled_total",
           "legendFormat": "отменено билетов",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "B",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_tickets_rejected_total",
           "legendFormat": "отклонено покупок",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "C",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         }
       ],
       "options": {
@@ -622,13 +648,17 @@
           "expr": "application_operations_error_total",
           "legendFormat": "ошибок",
           "refId": "A",
-          "format": "time_series"
+          "format": "time_series",
+          "instant": false,
+          "range": true
         },
         {
           "expr": "application_tickets_rejected_total",
           "legendFormat": "отклонено покупок",
-          "refId": "A",
-          "format": "time_series"
+          "refId": "B",
+          "format": "time_series",
+          "instant": false,
+          "range": true
         }
       ],
       "options": {
