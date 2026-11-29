@@ -10,10 +10,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import repository.*;
 import service.TicketService;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -32,6 +34,7 @@ public final class Main {
     public static void main(String[] args) throws Exception {
         int metricsPort = Integer.getInteger("app.metrics.port", DEFAULT_METRICS_PORT);
         int runSeconds = Integer.getInteger("app.run.seconds", 0);
+        String portFile = System.getProperty("app.metrics.port.file");
 
         PrometheusMeterRegistry registry =
                 new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
@@ -58,6 +61,9 @@ public final class Main {
                 server.getPort());
         LOG.info("Выполнение операций: http://localhost:{}/operations?type=buy&eventId=1",
                 server.getPort());
+        if (portFile != null && !portFile.isBlank()) {
+            writeMetricsUrl(portFile, server.getPort());
+        }
 
         // Сценарий 1 (успех): покупка билета на мероприятие → INFO.
         LOG.info("Сценарий 1: покупка билета. Мероприятие={}, свободных мест={}",
@@ -119,6 +125,26 @@ public final class Main {
         exchange.sendResponseHeaders(200, body.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);
+        }
+    }
+
+    /**
+     * Записывает фактический адрес endpoint метрик в файл.
+     * Нужен для CI: приложение стартует на свободном порту (порт 0),
+     * и Pipeline узнаёт адрес /metrics из этого файла.
+     */
+    private static void writeMetricsUrl(String path, int port) {
+        try {
+            File file = new File(path);
+            File parent = file.getParentFile();
+            if (parent != null) {
+                parent.mkdirs();
+            }
+            String url = "http://localhost:" + port + "/metrics" + System.lineSeparator();
+            Files.write(file.toPath(), url.getBytes(StandardCharsets.UTF_8));
+            LOG.info("Адрес endpoint метрик записан в файл {}: {}", path, url.trim());
+        } catch (IOException e) {
+            LOG.error("Не удалось записать файл с адресом метрик: {}", path, e);
         }
     }
 
