@@ -1,10 +1,22 @@
 package application;
 
+import com.sun.net.httpserver.HttpExchange;
+import io.micrometer.prometheusmetrics.PrometheusConfig;
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import model.*;
+import monitoring.ApplicationMetrics;
+import monitoring.MetricsHttpServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import repository.*;
 import service.TicketService;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 
 
@@ -12,15 +24,23 @@ public final class Main {
 
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
 
+    private static final int DEFAULT_METRICS_PORT = 8081;
+
     private Main() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        int metricsPort = Integer.getInteger("app.metrics.port", DEFAULT_METRICS_PORT);
+        int runSeconds = Integer.getInteger("app.run.seconds", 0);
+
+        PrometheusMeterRegistry registry =
+                new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        ApplicationMetrics metrics = new ApplicationMetrics(registry);
 
         EventRepository eventRepo = new InMemoryEventRepository();
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-
-        TicketService ticketService = new TicketService(ticketRepo, eventRepo);
+        TicketService ticketService = new TicketService(ticketRepo, eventRepo, metrics);
+        OperationsController operations = new OperationsController(ticketService, eventRepo);
 
         Event concert = new Event(1, "Rock Concert", "2026-12-01", 100);
         Event jazz = new Event(2, "Jazz Night", "2026-12-15", 50);
@@ -31,13 +51,20 @@ public final class Main {
         eventRepo.save(jazz);
         eventRepo.save(soldOut);
 
-        // Сценарий 1 (успех): покупка билета на мероприятие — INFO.
-        LOG.info("Сценарий 1: покупка билета. Мероприятие={}, свободных мест до покупки={}",
+        MetricsHttpServer server = new MetricsHttpServer(registry, metricsPort);
+        server.addContext("/operations", exchange -> handleOperation(exchange, operations));
+        server.start();
+        LOG.info("Endpoint метрик (Prometheus Scrape): http://localhost:{}/metrics",
+                server.getPort());
+        LOG.info("Выполнение операций: http://localhost:{}/operations?type=buy&eventId=1",
+                server.getPort());
+
+        // Сценарий 1 (успех): покупка билета на мероприятие → INFO.
+        LOG.info("Сценарий 1: покупка билета. Мероприятие={}, свободных мест={}",
                 concert.getName(), concert.getAvailableSeats());
 
         Ticket ticket = ticketService.buyTicket(concert, aleksandr);
-        LOG.info("Сценарий 1 завершён: билет id={}, покупатель={}, "
-                + "свободных мест после покупки={}",
+        LOG.info("Сценарий 1 завершён: билет id={}, покупатель={}, свободных мест после покупки={}",
                 ticket.getId(), aleksandr.getName(), concert.getAvailableSeats());
 
         ticketService.buyTicket(jazz, anna);
@@ -45,13 +72,13 @@ public final class Main {
                 ticketService.getAllTickets().size(),
                 ticketService.getTicketsByCustomer(aleksandr.getId()).size());
 
-        // Сценарий 2 (успех): отмена купленного билета — INFO.
+        // Сценарий 2 (успех): отмена билета → INFO.
         LOG.info("Сценарий 2: отмена билета id={}", ticket.getId());
         ticketService.cancelTicket(ticket.getId());
         LOG.info("Сценарий 2 завершён: свободных мест после отмены={}",
                 concert.getAvailableSeats());
 
-        // Сценарий 3 (предупреждение): покупка при отсутствии свободных мест — WARN.
+        // Сценарий 3 (предупреждение): покупка невозможна → WARN.
         ticketService.buyTicket(soldOut, anna);
         try {
             ticketService.buyTicket(soldOut, aleksandr);
@@ -59,11 +86,54 @@ public final class Main {
             LOG.warn("Сценарий 3: покупка отклонена - {}", e.getMessage());
         }
 
-        // Сценарий 4 (ошибка): отмена билета, которого нет в хранилище — ERROR.
+        // Сценарий 4 (ошибка): отмена несуществующего билета → ERROR.
         try {
             ticketService.cancelTicket(999);
         } catch (IllegalStateException e) {
             LOG.error("Сценарий 4: отмена билета не выполнена - {}", e.getMessage());
         }
+
+        LOG.info("Приложение запущено. Метрики обновляются при каждой операции.");
+        if (runSeconds > 0) {
+            LOG.info("Работа в течение {} с, затем остановка", runSeconds);
+            Thread.sleep(runSeconds * 1000L);
+            server.stop();
+            System.exit(0);
+        } else {
+            new CountDownLatch(1).await();
+        }
+    }
+
+    private static void handleOperation(HttpExchange exchange,
+                                        OperationsController operations) throws IOException {
+        String result;
+        try {
+            Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
+            result = operations.handle(params.get("type"), params);
+        } catch (RuntimeException e) {
+            result = "ERROR " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+        LOG.info("Операция через API: {}", result);
+        byte[] body = result.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        exchange.sendResponseHeaders(200, body.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(body);
+        }
+    }
+
+    private static Map<String, String> parseQuery(String rawQuery) {
+        Map<String, String> params = new HashMap<>();
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return params;
+        }
+        for (String pair : rawQuery.split("&")) {
+            String[] keyValue = pair.split("=", 2);
+            String key = URLDecoder.decode(keyValue[0], StandardCharsets.UTF_8);
+            String value = keyValue.length > 1
+                    ? URLDecoder.decode(keyValue[1], StandardCharsets.UTF_8) : "";
+            params.put(key, value);
+        }
+        return params;
     }
 }

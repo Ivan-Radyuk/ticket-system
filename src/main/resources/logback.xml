@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-    Конфигурация Logback (реализация Logging для SLF4J).
-    Сообщения идут одновременно в консоль и в файл журнала.
-    Путь к файлу можно переопределить системным свойством APP_LOG_FILE,
-    по умолчанию — logs/app.log относительно рабочего каталога.
--->
 <configuration>
     <property name="LOG_FILE" value="${APP_LOG_FILE:-logs/app.log}"/>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">

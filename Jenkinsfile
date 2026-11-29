@@ -19,7 +19,6 @@ pipeline {
         JAVA_HOME  = 'C:\\Program Files\\Java\\jdk-17'
         MAVEN_HOME = 'C:\\Maven\\apache-maven-3.9.16'
         PATH = "C:\\Program Files\\Java\\jdk-17\\bin;C:\\Maven\\apache-maven-3.9.16\\bin;${env.PATH}"
-        // Кириллица в сообщениях Checkstyle и журнале приложения — UTF-8
         MAVEN_OPTS = '-Dfile.encoding=UTF-8'
     }
 
@@ -40,9 +39,7 @@ pipeline {
         }
 
 
-        // Этап Static Analysis (ЛР №5): проверка исходного кода Checkstyle.
-        // При нарушении правила этап падает, и следующие этапы (Test, Package)
-        // не выполняются.
+
         stage('Static Analysis') {
             steps {
                 echo 'Stage: Static Analysis -> mvn -B checkstyle:check'
@@ -76,6 +73,26 @@ pipeline {
             post {
                 success {
                     archiveArtifacts artifacts: 'target/*.jar',
+                                     fingerprint: true
+                }
+            }
+        }
+
+
+        stage('Metrics Smoke Test') {
+            steps {
+                echo 'Stage: Metrics Smoke Test -> start application and scrape /metrics'
+                bat 'chcp 65001 >nul & start "ticket-system-metrics" /B cmd /c "java -Dapp.metrics.port=8099 -Dapp.run.seconds=60 -jar target\\ticket-system-1.0.0-shaded.jar > target\\app-metrics.log 2>&1"'
+                bat 'ping -n 15 127.0.0.1 >nul'
+                bat 'curl.exe -s http://localhost:8099/metrics > target\\metrics-scrape.txt'
+                bat 'findstr /C:"application_operations_total" target\\metrics-scrape.txt'
+                bat 'findstr /C:"application_operations_success_total" target\\metrics-scrape.txt'
+                bat 'findstr /C:"application_operations_error_total" target\\metrics-scrape.txt'
+                bat 'findstr /C:"application_tickets_sold_total" target\\metrics-scrape.txt'
+            }
+            post {
+                success {
+                    archiveArtifacts artifacts: 'target/metrics-scrape.txt',
                                      fingerprint: true
                 }
             }

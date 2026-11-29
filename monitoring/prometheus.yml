@@ -1,0 +1,23 @@
+# Конфигурация Prometheus для проекта ticket-system (ЛР №6).
+#
+# Prometheus периодически опрашивает приложение по адресу /metrics.
+# Этот периодический опрос называется Scrape, а адрес приложения - Target.
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    monitor: 'ticket-system-monitor'
+
+scrape_configs:
+
+  # Target - приложение ticket-system, предоставляющее метрики Micrometer.
+  - job_name: 'ticket-system'
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ['host.docker.internal:8081']
+        labels:
+          application: 'ticket-system'
+          environment: 'local'
