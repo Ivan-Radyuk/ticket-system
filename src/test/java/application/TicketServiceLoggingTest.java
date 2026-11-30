@@ -1,5 +1,6 @@
 package application;
 
+import config.TestConfigFactory;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -69,7 +70,7 @@ public class TicketServiceLoggingTest {
     void testSuccessfulPurchaseIsLoggedAsInfo() {
         EventRepository eventRepo = new InMemoryEventRepository();
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-        TicketService ticketService = new TicketService(ticketRepo, eventRepo);
+        TicketService ticketService = new TicketService(ticketRepo, eventRepo, TestConfigFactory.permissive());
 
         Event concert = new Event(1, "Rock Concert", "2026-12-01", 10);
         Customer ivan = new Customer(1, "Ivan", "ivan@mail.ru");
@@ -87,7 +88,7 @@ public class TicketServiceLoggingTest {
     void testPurchaseWithoutFreeSeatsIsLoggedAsWarn() {
         EventRepository eventRepo = new InMemoryEventRepository();
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-        TicketService ticketService = new TicketService(ticketRepo, eventRepo);
+        TicketService ticketService = new TicketService(ticketRepo, eventRepo, TestConfigFactory.permissive());
 
         Event concert = new Event(1, "Rock Concert", "2026-12-01", 1);
         Customer ivan = new Customer(1, "Ivan", "ivan@mail.ru");
@@ -106,9 +107,9 @@ public class TicketServiceLoggingTest {
     void testCancelOfUnknownTicketIsLoggedAsError() {
         EventRepository eventRepo = new InMemoryEventRepository();
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-        TicketService ticketService = new TicketService(ticketRepo, eventRepo);
+        TicketService ticketService = new TicketService(ticketRepo, eventRepo, TestConfigFactory.permissive());
 
-        assertThrows(IllegalStateException.class, () -> ticketService.cancelTicket(999));
+        assertThrows(IllegalStateException.class, () -> ticketService.cancelTicket(999, TestConfigFactory.TEST_TOKEN));
 
         assertTrue(hasEvent(Level.ERROR, "не найден"),
                 "Отмена несуществующего билета должна быть записана на уровне ERROR");
@@ -118,7 +119,7 @@ public class TicketServiceLoggingTest {
     void testStorageFailureIsLoggedAsError() {
         EventRepository eventRepo = new InMemoryEventRepository();
         TicketRepository failingRepo = new FailingTicketRepository();
-        TicketService ticketService = new TicketService(failingRepo, eventRepo);
+        TicketService ticketService = new TicketService(failingRepo, eventRepo, TestConfigFactory.permissive());
 
         Event concert = new Event(1, "Rock Concert", "2026-12-01", 10);
         Customer ivan = new Customer(1, "Ivan", "ivan@mail.ru");

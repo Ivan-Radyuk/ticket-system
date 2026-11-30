@@ -1,6 +1,8 @@
 package application;
 
 import com.sun.net.httpserver.HttpExchange;
+import config.ApplicationConfig;
+import config.ConfigurationException;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import model.*;
@@ -28,22 +30,47 @@ public final class Main {
 
     private static final int DEFAULT_METRICS_PORT = 8081;
 
+    private static final String ARG_CHECK_CONFIG = "--check-config";
+    private static final String ARG_VERIFY = "--verify";
+
     private Main() {
     }
 
     public static void main(String[] args) throws Exception {
-        int metricsPort = Integer.getInteger("app.metrics.port", DEFAULT_METRICS_PORT);
-        int runSeconds = Integer.getInteger("app.run.seconds", 0);
-        String portFile = System.getProperty("app.metrics.port.file");
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load();
+        } catch (ConfigurationException e) {
+            LOG.error("Ошибка конфигурации: {}", e.getMessage());
+            System.exit(2);
+            return;
+        }
+        LOG.info("Конфигурация загружена: {}", config.describe(config.getSourcePath()));
+
+        EventRepository eventRepo = new InMemoryEventRepository();
+        TicketRepository ticketRepo = new InMemoryTicketRepository();
+
+        if (hasArg(args, ARG_CHECK_CONFIG)) {
+            LOG.info("CHECK-RESULT: OK {}", config.describe(config.getSourcePath()));
+            System.exit(0);
+            return;
+        }
+
+        TicketService ticketService =
+                new TicketService(ticketRepo, eventRepo, config);
+
+        if (hasArg(args, ARG_VERIFY)) {
+            int code = runVerification(config, ticketService, eventRepo);
+            System.exit(code);
+            return;
+        }
 
         PrometheusMeterRegistry registry =
                 new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         ApplicationMetrics metrics = new ApplicationMetrics(registry);
 
-        EventRepository eventRepo = new InMemoryEventRepository();
-        TicketRepository ticketRepo = new InMemoryTicketRepository();
-        TicketService ticketService = new TicketService(ticketRepo, eventRepo, metrics);
-        OperationsController operations = new OperationsController(ticketService, eventRepo);
+        TicketService service = new TicketService(ticketRepo, eventRepo, metrics, config);
+        OperationsController operations = new OperationsController(service, eventRepo, config);
 
         Event concert = new Event(1, "Rock Concert", "2026-12-01", 100);
         Event jazz = new Event(2, "Jazz Night", "2026-12-15", 50);
@@ -53,6 +80,10 @@ public final class Main {
         eventRepo.save(concert);
         eventRepo.save(jazz);
         eventRepo.save(soldOut);
+
+        int metricsPort = Integer.getInteger("app.metrics.port", DEFAULT_METRICS_PORT);
+        int runSeconds = Integer.getInteger("app.run.seconds", 0);
+        String portFile = System.getProperty("app.metrics.port.file");
 
         MetricsHttpServer server = new MetricsHttpServer(registry, metricsPort);
         server.addContext("/operations", exchange -> handleOperation(exchange, operations));
@@ -69,34 +100,42 @@ public final class Main {
         LOG.info("Сценарий 1: покупка билета. Мероприятие={}, свободных мест={}",
                 concert.getName(), concert.getAvailableSeats());
 
-        Ticket ticket = ticketService.buyTicket(concert, aleksandr);
+        Ticket ticket = service.buyTicket(concert, aleksandr);
         LOG.info("Сценарий 1 завершён: билет id={}, покупатель={}, свободных мест после покупки={}",
                 ticket.getId(), aleksandr.getName(), concert.getAvailableSeats());
 
-        ticketService.buyTicket(jazz, anna);
+        service.buyTicket(jazz, anna);
         LOG.info("Всего продано билетов={}, билетов у покупателя={}",
-                ticketService.getAllTickets().size(),
-                ticketService.getTicketsByCustomer(aleksandr.getId()).size());
+                service.getAllTickets().size(),
+                service.getTicketsByCustomer(aleksandr.getId()).size());
 
-        // Сценарий 2 (успех): отмена билета → INFO.
+        // Сценарий 2 (успех): отмена билета по тестовому ключу доступа → INFO.
         LOG.info("Сценарий 2: отмена билета id={}", ticket.getId());
-        ticketService.cancelTicket(ticket.getId());
+        service.cancelTicket(ticket.getId(), config.getApiToken());
         LOG.info("Сценарий 2 завершён: свободных мест после отмены={}",
                 concert.getAvailableSeats());
 
         // Сценарий 3 (предупреждение): покупка невозможна → WARN.
-        ticketService.buyTicket(soldOut, anna);
+        service.buyTicket(soldOut, anna);
         try {
-            ticketService.buyTicket(soldOut, aleksandr);
+            service.buyTicket(soldOut, aleksandr);
         } catch (IllegalStateException e) {
             LOG.warn("Сценарий 3: покупка отклонена - {}", e.getMessage());
         }
 
         // Сценарий 4 (ошибка): отмена несуществующего билета → ERROR.
         try {
-            ticketService.cancelTicket(999);
+            service.cancelTicket(999, config.getApiToken());
         } catch (IllegalStateException e) {
             LOG.error("Сценарий 4: отмена билета не выполнена - {}", e.getMessage());
+        }
+
+        // Сценарий 5 (ошибка): превышение лимита заказа из конфигурации → ERROR.
+        try {
+            service.buyTickets(concert, anna, config.getMaxTicketsPerOrder() + 1);
+        } catch (IllegalStateException e) {
+            LOG.error("Сценарий 5: заказ отклонён по лимиту конфигурации - {}",
+                    e.getMessage());
         }
 
         LOG.info("Приложение запущено. Метрики обновляются при каждой операции.");
@@ -110,12 +149,76 @@ public final class Main {
         }
     }
 
+    /**
+     * Проверочный сценарий: убеждается, что ограничения из конфигурации
+     * действительно применяются. Используется этапом Run and Verify в ЛР №8.
+     *
+     * @param config        загруженная конфигурация
+     * @param ticketService сервис продажи билетов
+     * @param eventRepo     репозиторий мероприятий
+     * @return код завершения: 0 - проверка пройдена, 1 - проверка не пройдена
+     */
+    private static int runVerification(ApplicationConfig config,
+                                       TicketService ticketService,
+                                       EventRepository eventRepo) {
+        Event event = new Event(100, "Verify Event", "2026-12-31", 100);
+        eventRepo.save(event);
+        Customer customer = new Customer(100, "Verifier", "verifier@mail.ru");
+        int orderLimit = config.getMaxTicketsPerOrder();
+        int eventLimit = config.getTicketsPerEvent();
+
+        try {
+            ticketService.buyTickets(event, customer, orderLimit + 1);
+            LOG.error("VERIFY-RESULT: FAILED - лимит заказа ({} шт.) не сработал",
+                    orderLimit);
+            return 1;
+        } catch (IllegalStateException e) {
+            LOG.info("Проверка лимита заказа: ожидаемая ошибка - {}", e.getMessage());
+        }
+
+        int sold = 0;
+        try {
+            while (true) {
+                ticketService.buyTickets(event, customer, 1);
+                sold++;
+                if (sold > eventLimit) {
+                    LOG.error("VERIFY-RESULT: FAILED - лимит мероприятия ({} шт.) не сработал",
+                            eventLimit);
+                    return 1;
+                }
+            }
+        } catch (IllegalStateException e) {
+            LOG.info("Проверка лимита мероприятия: ожидаемая ошибка после {} билетов - {}",
+                    sold, e.getMessage());
+            if (sold != eventLimit) {
+                LOG.error("VERIFY-RESULT: FAILED - ожидалось {} билетов, продано {}",
+                        eventLimit, sold);
+                return 1;
+            }
+        }
+
+        LOG.info("VERIFY-RESULT: OK environment={} tickets.per.event={} "
+                        + "max.tickets.per.order={} sold={}",
+                config.getEnvironment(), eventLimit, orderLimit, sold);
+        return 0;
+    }
+
+    private static boolean hasArg(String[] args, String name) {
+        for (String arg : args) {
+            if (name.equals(arg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void handleOperation(HttpExchange exchange,
                                         OperationsController operations) throws IOException {
         String result;
         try {
             Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
-            result = operations.handle(params.get("type"), params);
+            result = operations.handle(params.get("type"), params,
+                    exchange.getRequestHeaders().getFirst("X-Api-Key"));
         } catch (RuntimeException e) {
             result = "ERROR " + e.getClass().getSimpleName() + ": " + e.getMessage();
         }
@@ -128,11 +231,6 @@ public final class Main {
         }
     }
 
-    /**
-     * Записывает фактический адрес endpoint метрик в файл.
-     * Нужен для CI: приложение стартует на свободном порту (порт 0),
-     * и Pipeline узнаёт адрес /metrics из этого файла.
-     */
     private static void writeMetricsUrl(String path, int port) {
         try {
             File file = new File(path);

@@ -1,5 +1,6 @@
 package application;
 
+import config.TestConfigFactory;
 import model.*;
 import repository.*;
 import service.TicketService;
@@ -26,7 +27,7 @@ public class TicketEventQueryTest {
     void setUp() {
         eventRepo = new InMemoryEventRepository();
         ticketRepo = new InMemoryTicketRepository();
-        ticketService = new TicketService(ticketRepo, eventRepo);
+        ticketService = new TicketService(ticketRepo, eventRepo, TestConfigFactory.permissive());
 
         rockConcert = new Event(1, "Rock Concert", "2026-12-01", 10);
         jazzNight = new Event(2, "Jazz Night", "2026-12-15", 4);
@@ -102,7 +103,7 @@ public class TicketEventQueryTest {
         assertEquals(9, rockConcert.getAvailableSeats(), "Rock Concert: 9 seats left");
         assertEquals(3, jazzNight.getAvailableSeats(), "Jazz Night: 3 seats left");
 
-        ticketService.cancelTicket(ticket.getId());
+        ticketService.cancelTicket(ticket.getId(), TestConfigFactory.TEST_TOKEN);
 
         assertEquals(10, rockConcert.getAvailableSeats(),
             "Rock Concert should get its seat back");

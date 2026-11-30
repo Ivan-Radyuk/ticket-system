@@ -1,5 +1,7 @@
 package application;
 
+import config.ApplicationConfig;
+import config.TestConfigFactory;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -33,7 +35,7 @@ public class ApplicationMetricsTest {
         metrics = new ApplicationMetrics(registry);
         eventRepo = new InMemoryEventRepository();
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-        ticketService = new TicketService(ticketRepo, eventRepo, metrics);
+        ticketService = new TicketService(ticketRepo, eventRepo, metrics, TestConfigFactory.permissive());
         concert = new Event(1, "Rock Concert", "2026-12-01", 2);
         eventRepo.save(concert);
     }
@@ -80,7 +82,7 @@ public class ApplicationMetricsTest {
         Customer customer = new Customer(1, "Ivan", "ivan@mail.ru");
         model.Ticket ticket = ticketService.buyTicket(concert, customer);
 
-        ticketService.cancelTicket(ticket.getId());
+        ticketService.cancelTicket(ticket.getId(), TestConfigFactory.TEST_TOKEN);
 
         assertEquals(2.0, counter("application.operations"), 0.0001,
             "Total operations should increase after a cancellation");
@@ -107,7 +109,9 @@ public class ApplicationMetricsTest {
                 new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         ApplicationMetrics prometheusMetrics = new ApplicationMetrics(prometheus);
         TicketRepository ticketRepo = new InMemoryTicketRepository();
-        TicketService service = new TicketService(ticketRepo, eventRepo, prometheusMetrics);
+        ApplicationConfig config = TestConfigFactory.permissive();
+        TicketService service = new TicketService(ticketRepo, eventRepo,
+                prometheusMetrics, config);
 
         service.buyTicket(concert, new Customer(1, "Ivan", "ivan@mail.ru"));
 

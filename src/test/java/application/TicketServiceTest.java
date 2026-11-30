@@ -1,5 +1,6 @@
 package application;
 
+import config.TestConfigFactory;
 import model.*;
 import repository.*;
 import service.TicketService;
@@ -20,7 +21,7 @@ public class TicketServiceTest {
     void setUp() {
         eventRepo = new InMemoryEventRepository();
         ticketRepo = new InMemoryTicketRepository();
-        ticketService = new TicketService(ticketRepo, eventRepo);
+        ticketService = new TicketService(ticketRepo, eventRepo, TestConfigFactory.permissive());
 
         concert = new Event(1, "Rock Concert", "2026-12-01", 10);
         customer = new Customer(1, "Ivan", "ivan@mail.ru");
@@ -68,7 +69,7 @@ public class TicketServiceTest {
         assertEquals(9, concert.getAvailableSeats(),
             "Should have 9 seats after purchase");
 
-        ticketService.cancelTicket(ticket.getId());
+        ticketService.cancelTicket(ticket.getId(), TestConfigFactory.TEST_TOKEN);
 
         assertEquals(Ticket.TicketStatus.CANCELLED, ticket.getStatus(),
             "Ticket should be CANCELLED after cancel");
@@ -77,7 +78,7 @@ public class TicketServiceTest {
 
         IllegalStateException ex = assertThrows(
             IllegalStateException.class,
-            () -> ticketService.cancelTicket(ticket.getId()),
+            () -> ticketService.cancelTicket(ticket.getId(), TestConfigFactory.TEST_TOKEN),
             "Cancelling already cancelled ticket should throw"
         );
         assertTrue(ex.getMessage().contains("already cancelled"));

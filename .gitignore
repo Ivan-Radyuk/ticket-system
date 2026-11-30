@@ -30,3 +30,8 @@ dependency-reduced-pom.xml
 
 # --- Материалы к сдаче лабораторной работы (не коммитятся в репозиторий) ---
 _lab5/
+
+# --- Локальный файл с секретами (ЛР №7) ---
+# Обычные конфигурации config/dev.properties и config/test.properties
+# в репозитории остаются, секретный параметр - нет.
+config/local-secret.properties
