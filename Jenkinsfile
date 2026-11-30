@@ -14,7 +14,7 @@ pipeline {
         choice(
             name: 'ENVIRONMENT',
             choices: ['dev', 'test'],
-            description: 'Окружение для проверки конфигурации и запуска приложения'
+            description: 'Окружение для развёртывания, запуска и проверки приложения'
         )
     }
 
@@ -94,59 +94,68 @@ pipeline {
         }
 
 
-        stage('Configuration Check') {
+        stage('Deploy') {
             steps {
                 script {
-                    def environment = params.ENVIRONMENT
-                    if (!(environment in ['dev', 'test'])) {
-                        error("Неподдерживаемое окружение '${environment}'. Допустимые значения: dev, test")
+                    def deployDir = env.DEPLOY_DIR ?: 'D:/Labs_archive/IPPRPO/deploy'
+                    def jar = 'target/ticket-system-1.0.0-shaded.jar'
+                    echo "Каталог развёртывания: ${deployDir}"
+
+                    // 1. Проверка наличия артефакта сборки
+                    if (!fileExists(jar)) {
+                        error("Исполняемый JAR-файл не найден: ${jar}")
                     }
-                    echo "=== Проверка конфигурации окружения ${environment} ==="
-                    echo "Файл конфигурации: config\\${environment}.properties"
-                    withCredentials([string(credentialsId: 'ticket-api-token',
-                                           variable: 'TICKET_API_TOKEN')]) {
-                        bat "chcp 65001 >nul & java -Dapp.config=config\\${environment}.properties -jar target\\ticket-system-1.0.0-shaded.jar --check-config"
+                    echo "Артефакт найден: ${jar}"
+
+                    // 2. Проверка наличия конфигурационных файлов
+                    ['config/dev.properties', 'config/test.properties'].each { cfg ->
+                        if (!fileExists(cfg)) {
+                            error("Файл конфигурации не найден: ${cfg}")
+                        }
                     }
+                    echo "Конфигурационные файлы найдены"
+
+                    // 3. Подготовка структуры каталога развёртывания
+                    bat "chcp 65001 >nul & if not exist \"${deployDir}\" mkdir \"${deployDir}\""
+                    bat "chcp 65001 >nul & if not exist \"${deployDir}\\config\" mkdir \"${deployDir}\\config\""
+                    bat "chcp 65001 >nul & if not exist \"${deployDir}\\backup\" mkdir \"${deployDir}\\backup\""
+
+                    // 4. Сохранение предыдущей версии перед заменой
+                    bat "chcp 65001 >nul & if exist \"${deployDir}\\application.jar\" copy /Y \"${deployDir}\\application.jar\" \"${deployDir}\\backup\\previous-application.jar\""
+                    bat "chcp 65001 >nul & if exist \"${deployDir}\\backup\\previous-application.jar\" (echo PREVIOUS_VERSION_SAVED) else (echo NO_PREVIOUS_VERSION_YET)"
+
+                    // 5. Размещение новой версии
+                    bat "chcp 65001 >nul & copy /Y \"${jar}\" \"${deployDir}\\application.jar\""
+
+                    // 6. Копирование конфигураций (отдельно от JAR)
+                    bat "chcp 65001 >nul & copy /Y \"config\\dev.properties\" \"${deployDir}\\config\\dev.properties\""
+                    bat "chcp 65001 >nul & copy /Y \"config\\test.properties\" \"${deployDir}\\config\\test.properties\""
+
+                    // 7. Контроль состояния каталога развёртывания
+                    bat "chcp 65001 >nul & certutil -hashfile \"${deployDir}\\application.jar\" SHA256"
+                    bat "chcp 65001 >nul & dir \"${deployDir}\""
                 }
             }
         }
 
 
-        stage('Run with configuration') {
+        stage('Run and Verify') {
             steps {
                 script {
+                    def deployDir = env.DEPLOY_DIR ?: 'D:/Labs_archive/IPPRPO/deploy'
                     def environment = params.ENVIRONMENT
-                    echo "=== Запуск приложения с конфигурацией ${environment} ==="
-                    withCredentials([string(credentialsId: 'ticket-api-token',
-                                           variable: 'TICKET_API_TOKEN')]) {
-                        bat "chcp 65001 >nul & java -Dapp.config=config\\${environment}.properties -Dapp.metrics.port=0 -Dapp.run.seconds=20 -jar target\\ticket-system-1.0.0-shaded.jar"
+                    def log = "${deployDir}\\verify.log"
+                    echo "Запуск развёрнутого приложения с конфигурацией ${environment}"
+                    try {
+                        bat "chcp 65001 >nul & cd /d \"${deployDir}\" && java -Dapp.config=config\\${environment}.properties -jar application.jar --verify > verify.log 2>&1"
+                        bat "chcp 65001 >nul & findstr /C:\"VERIFY-RESULT: OK\" \"${log}\""
+                        echo "=== Развёртывание и проверка успешны ==="
+                    } catch (err) {
+                        echo "=== Проверка не пройдена - выполняется откат на предыдущую версию ==="
+                        bat "chcp 65001 >nul & type \"${log}\""
+                        bat "chcp 65001 >nul & if exist \"${deployDir}\\backup\\previous-application.jar\" (copy /Y \"${deployDir}\\backup\\previous-application.jar\" \"${deployDir}\\application.jar\" & echo ROLLBACK_OK) else (echo ROLLBACK_IMPOSSIBLE_NO_PREVIOUS_VERSION & exit /b 1)"
+                        throw err
                     }
-                }
-            }
-        }
-
-
-        stage('Metrics Smoke Test') {
-            steps {
-                script {
-                    def environment = params.ENVIRONMENT
-                    echo 'Stage: Metrics Smoke Test -> start application and scrape /metrics'
-                    withCredentials([string(credentialsId: 'ticket-api-token',
-                                           variable: 'TICKET_API_TOKEN')]) {
-                        bat "chcp 65001 >nul & start \"ticket-system-metrics\" /B cmd /c \"java -Dapp.config=config\\${environment}.properties -Dapp.metrics.port=0 -Dapp.metrics.port.file=target\\app-metrics.url -Dapp.run.seconds=90 -jar target\\ticket-system-1.0.0-shaded.jar > target\\app-metrics.log 2>&1\""
-                        bat 'ping -n 15 127.0.0.1 >nul'
-                        bat 'for /f "tokens=1" %%u in (target\\app-metrics.url) do curl.exe -s %%u > target\\metrics-scrape.txt'
-                    }
-                    bat 'findstr /C:"application_operations_total" target\\metrics-scrape.txt'
-                    bat 'findstr /C:"application_operations_success_total" target\\metrics-scrape.txt'
-                    bat 'findstr /C:"application_operations_error_total" target\\metrics-scrape.txt'
-                    bat 'findstr /C:"application_tickets_sold_total" target\\metrics-scrape.txt'
-                }
-            }
-            post {
-                success {
-                    archiveArtifacts artifacts: 'target/metrics-scrape.txt',
-                                     fingerprint: true
                 }
             }
         }
