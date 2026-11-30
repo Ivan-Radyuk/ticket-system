@@ -119,7 +119,7 @@ pipeline {
                     echo "=== Запуск приложения с конфигурацией ${environment} ==="
                     withCredentials([string(credentialsId: 'ticket-api-token',
                                            variable: 'TICKET_API_TOKEN')]) {
-                        bat "chcp 65001 >nul & java -Dapp.config=config\\${environment}.properties -Dapp.run.seconds=20 -jar target\\ticket-system-1.0.0-shaded.jar"
+                        bat "chcp 65001 >nul & java -Dapp.config=config\\${environment}.properties -Dapp.metrics.port=0 -Dapp.run.seconds=20 -jar target\\ticket-system-1.0.0-shaded.jar"
                     }
                 }
             }
