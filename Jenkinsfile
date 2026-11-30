@@ -147,7 +147,10 @@ pipeline {
                     def log = "${deployDir}\\verify.log"
                     echo "Запуск развёрнутого приложения с конфигурацией ${environment}"
                     try {
-                        bat "chcp 65001 >nul & cd /d \"${deployDir}\" && java -Dapp.config=config\\${environment}.properties -jar application.jar --verify > verify.log 2>&1"
+                        withCredentials([string(credentialsId: 'ticket-api-token',
+                                               variable: 'TICKET_API_TOKEN')]) {
+                            bat "chcp 65001 >nul & cd /d \"${deployDir}\" && java -Dapp.config=config\\${environment}.properties -jar application.jar --verify > verify.log 2>&1"
+                        }
                         bat "chcp 65001 >nul & findstr /C:\"VERIFY-RESULT: OK\" \"${log}\""
                         echo "=== Развёртывание и проверка успешны ==="
                     } catch (err) {
