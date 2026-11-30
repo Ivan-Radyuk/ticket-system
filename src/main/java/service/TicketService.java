@@ -69,7 +69,7 @@ public class TicketService {
                 "Количество билетов в заказе должно быть больше нуля: " + count);
         }
         int orderLimit = config.getMaxTicketsPerOrder();
-        if (false && count > orderLimit) {
+        if (count > orderLimit) {
             LOG.warn("Превышен лимит заказа: {} > {} (окружение {})",
                     count, orderLimit, config.getEnvironment());
             metrics.recordError(sample);
