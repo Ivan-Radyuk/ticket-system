@@ -97,12 +97,12 @@ pipeline {
         stage('Deploy') {
             steps {
                 script {
-                    def deployDir = env.DEPLOY_DIR ?: 'D:/Labs_archive/IPPRPO/deploy'
-                    def jar = 'target/ticket-system-1.0.0-shaded.jar'
+                    def deployDir = env.DEPLOY_DIR ?: "D:\\Labs_archive\\IPPRPO\\deploy"
+                    def jar = 'target\\ticket-system-1.0.0-shaded.jar'
                     echo "Каталог развёртывания: ${deployDir}"
 
                     // 1. Проверка наличия артефакта сборки
-                    if (!fileExists(jar)) {
+                    if (!fileExists('target/ticket-system-1.0.0-shaded.jar')) {
                         error("Исполняемый JAR-файл не найден: ${jar}")
                     }
                     echo "Артефакт найден: ${jar}"
@@ -142,7 +142,7 @@ pipeline {
         stage('Run and Verify') {
             steps {
                 script {
-                    def deployDir = env.DEPLOY_DIR ?: 'D:/Labs_archive/IPPRPO/deploy'
+                    def deployDir = env.DEPLOY_DIR ?: "D:\\Labs_archive\\IPPRPO\\deploy"
                     def environment = params.ENVIRONMENT
                     def log = "${deployDir}\\verify.log"
                     echo "Запуск развёрнутого приложения с конфигурацией ${environment}"
