@@ -71,8 +71,8 @@ public class ConfigurationBehaviourTest {
 
     @Test
     void testDifferentEnvironmentsProduceDifferentResult() {
-        ApplicationConfig dev = ApplicationConfig.load("config/dev.properties");
-        ApplicationConfig test = ApplicationConfig.load("config/test.properties");
+        ApplicationConfig dev = ApplicationConfig.load("config/dev.properties", TestConfigFactory.TEST_TOKEN);
+        ApplicationConfig test = ApplicationConfig.load("config/test.properties", TestConfigFactory.TEST_TOKEN);
 
         TicketService devService = new TicketService(
                 new InMemoryTicketRepository(), eventRepo, dev);

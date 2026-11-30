@@ -23,7 +23,7 @@ public class ApplicationConfigTest {
 
     @Test
     void testLoadsDevConfiguration() {
-        ApplicationConfig config = ApplicationConfig.load(DEV_CONFIG);
+        ApplicationConfig config = ApplicationConfig.load(DEV_CONFIG, TestConfigFactory.TEST_TOKEN);
 
         assertEquals("dev", config.getEnvironment());
         assertEquals("ticket-system", config.getAppName());
@@ -36,7 +36,7 @@ public class ApplicationConfigTest {
 
     @Test
     void testLoadsTestConfiguration() {
-        ApplicationConfig config = ApplicationConfig.load(TEST_CONFIG);
+        ApplicationConfig config = ApplicationConfig.load(TEST_CONFIG, TestConfigFactory.TEST_TOKEN);
 
         assertEquals("test", config.getEnvironment());
         assertEquals(2, config.getTicketsPerEvent());
@@ -46,8 +46,8 @@ public class ApplicationConfigTest {
 
     @Test
     void testEnvironmentsDifferByAtLeastTwoParameters() {
-        ApplicationConfig dev = ApplicationConfig.load(DEV_CONFIG);
-        ApplicationConfig test = ApplicationConfig.load(TEST_CONFIG);
+        ApplicationConfig dev = ApplicationConfig.load(DEV_CONFIG, TestConfigFactory.TEST_TOKEN);
+        ApplicationConfig test = ApplicationConfig.load(TEST_CONFIG, TestConfigFactory.TEST_TOKEN);
 
         int differences = 0;
         if (dev.getTicketsPerEvent() != test.getTicketsPerEvent()) {
@@ -160,7 +160,7 @@ public class ApplicationConfigTest {
     @Test
     void testMissingConfigFileIsReported() {
         ConfigurationException error = assertThrows(ConfigurationException.class,
-                () -> ApplicationConfig.load("config/does-not-exist.properties"));
+                () -> ApplicationConfig.load("config/does-not-exist.properties", TestConfigFactory.TEST_TOKEN));
 
         assertTrue(error.getMessage().contains("config/does-not-exist.properties"),
                 "Сообщение должно указывать отсутствующий файл: "

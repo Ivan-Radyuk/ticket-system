@@ -66,7 +66,12 @@ pipeline {
 
         stage('Test') {
             steps {
-                bat 'chcp 65001 >nul & mvn -B test'
+                script {
+                    withCredentials([string(credentialsId: 'ticket-api-token',
+                                           variable: 'TICKET_API_TOKEN')]) {
+                        bat 'chcp 65001 >nul & mvn -B test'
+                    }
+                }
             }
             post {
                 always {

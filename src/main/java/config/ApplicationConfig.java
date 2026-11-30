@@ -82,7 +82,7 @@ public final class ApplicationConfig {
     private final String apiToken;
 
     private ApplicationConfig(Properties properties, String sourcePath,
-                              boolean resolveSecretExternally) {
+                              String explicitToken, boolean resolveExternal) {
         this.sourcePath = sourcePath;
         this.environment = requireText(properties, KEY_ENVIRONMENT);
         if (!SUPPORTED_ENVIRONMENTS.contains(environment)) {
@@ -97,9 +97,9 @@ public final class ApplicationConfig {
         this.ticketSaleEnabled = requireBoolean(properties, KEY_SALE_ENABLED);
         this.loggingLevel = properties.getProperty(KEY_LOGGING_LEVEL,
                 DEFAULT_LOGGING_LEVEL).trim();
-        this.apiToken = resolveSecretExternally
-                ? resolveApiTokenExternally(properties)
-                : trimmed(properties.getProperty(KEY_API_TOKEN));
+        this.apiToken = explicitToken != null ? explicitToken.trim()
+                : (resolveExternal ? resolveApiTokenExternally(properties)
+                                   : trimmed(properties.getProperty(KEY_API_TOKEN)));
         if (apiToken == null) {
             throw new ConfigurationException(
                     "Отсутствует обязательный секрет '" + KEY_API_TOKEN + "'. Задайте "
@@ -129,6 +129,25 @@ public final class ApplicationConfig {
      * @throws ConfigurationException если файл не найден или параметры некорректны
      */
     public static ApplicationConfig load(String path) {
+        return load(path, null);
+    }
+
+    /**
+     * Загружает конфигурацию из указанного файла с явно заданным секретом.
+     * Вариант используется в тестах: он не зависит от наличия локального
+     * файла с секретами и переменных окружения.
+     *
+     * @param path     путь к файлу .properties
+     * @param apiToken значение секрета (если null - ищется во внешних источниках)
+     * @return проверенная конфигурация
+     * @throws ConfigurationException если файл не найден или параметры некорректны
+     */
+    public static ApplicationConfig load(String path, String apiToken) {
+        Properties properties = readProperties(path);
+        return new ApplicationConfig(properties, path, apiToken, true);
+    }
+
+    private static Properties readProperties(String path) {
         Properties properties = new Properties();
         Path file = Path.of(path);
         if (!Files.exists(file)) {
@@ -144,7 +163,7 @@ public final class ApplicationConfig {
                     "Не удалось прочитать файл конфигурации " + path + ": "
                             + e.getMessage(), e);
         }
-        return new ApplicationConfig(properties, path, true);
+        return properties;
     }
 
     /**
@@ -156,7 +175,7 @@ public final class ApplicationConfig {
      * @return проверенная конфигурация
      */
     public static ApplicationConfig fromProperties(Properties properties) {
-        return new ApplicationConfig(properties, "in-memory", false);
+        return new ApplicationConfig(properties, "in-memory", null, false);
     }
 
     /**
