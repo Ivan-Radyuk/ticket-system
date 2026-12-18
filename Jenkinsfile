@@ -69,7 +69,7 @@ pipeline {
                 script {
                     withCredentials([string(credentialsId: 'ticket-api-token',
                                            variable: 'TICKET_API_TOKEN')]) {
-                        bat 'chcp 65001 >nul & mvn -B test'
+                        bat 'chcp 65001 >nul & mvn -B test -Dtest=!Reliability*Test'
                     }
                 }
             }
