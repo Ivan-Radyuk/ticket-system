@@ -13,9 +13,10 @@ import java.util.Map;
  * Демонстрационный HTTP-контроллер операций.
  *
  * <p>Позволяет выполнять операции приложения по HTTP во время работы, чтобы
- * наблюдать, как меняются метрики в Prometheus и Grafana. Ошибки не приводят к
- * аварийному завершению: ошибочная операция увеличивает счётчик ошибок и
- * возвращается в виде текста ERROR.
+ * наблюдать, как меняются метрики в Prometheus и Grafana. Ожидаемые ошибки не
+ * приводят к аварийному завершению: ошибочная операция увеличивает счётчик
+ * ошибок и возвращается в виде текста ERROR. Некорректные параметры запроса
+ * также отклоняются с понятным сообщением (ЛР №9).
  *
  * <p>Операция отмены требует тестовый ключ доступа, который передаётся в
  * заголовке X-Api-Key. Значение ключа не попадает в URL и не выводится в журнал.
@@ -45,17 +46,21 @@ public class OperationsController {
      */
     public String handle(String type, Map<String, String> params, String accessKey) {
         String operation = type == null ? "" : type.trim().toLowerCase();
-        if ("buy".equals(operation)) {
-            return buy(params, 1);
+        try {
+            if ("buy".equals(operation)) {
+                return buy(params, 1);
+            }
+            if ("order".equals(operation)) {
+                return buy(params, intParam(params, "count", 1));
+            }
+            if ("cancel".equals(operation)) {
+                return cancel(params, accessKey);
+            }
+            return "ERROR unknown operation type: " + type
+                    + " (expected buy, order or cancel)";
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return "ERROR type=" + operation + " reason=" + e.getMessage();
         }
-        if ("order".equals(operation)) {
-            return buy(params, intParam(params, "count", 1));
-        }
-        if ("cancel".equals(operation)) {
-            return cancel(params, accessKey);
-        }
-        return "ERROR unknown operation type: " + type
-                + " (expected buy, order or cancel)";
     }
 
     private String buy(Map<String, String> params, int count) {
@@ -65,32 +70,20 @@ public class OperationsController {
         if (event == null) {
             return "ERROR event not found: " + eventId;
         }
-        try {
-            Ticket ticket = ticketService.buyTickets(event, customer(customerId), count);
-            return "OK type=buy eventId=" + eventId
-                    + " customerId=" + customerId
-                    + " count=" + count
-                    + " ticketId=" + ticket.getId()
-                    + " availableSeats=" + event.getAvailableSeats()
-                    + " environment=" + config.getEnvironment();
-        } catch (IllegalStateException e) {
-            return "ERROR type=buy eventId=" + eventId
-                    + " customerId=" + customerId
-                    + " count=" + count
-                    + " reason=" + e.getMessage();
-        }
+        Ticket ticket = ticketService.buyTickets(event, customer(customerId), count);
+        return "OK type=buy eventId=" + eventId
+                + " customerId=" + customerId
+                + " count=" + count
+                + " ticketId=" + ticket.getId()
+                + " availableSeats=" + event.getAvailableSeats()
+                + " environment=" + config.getEnvironment();
     }
 
     private String cancel(Map<String, String> params, String accessKey) {
         int ticketId = intParam(params, "ticketId", 1);
-        try {
-            ticketService.cancelTicket(ticketId, accessKey);
-            return "OK type=cancel ticketId=" + ticketId
-                    + " environment=" + config.getEnvironment();
-        } catch (IllegalStateException e) {
-            return "ERROR type=cancel ticketId=" + ticketId
-                    + " reason=" + e.getMessage();
-        }
+        ticketService.cancelTicket(ticketId, accessKey);
+        return "OK type=cancel ticketId=" + ticketId
+                + " environment=" + config.getEnvironment();
     }
 
     private Customer customer(int customerId) {
@@ -111,7 +104,8 @@ public class OperationsController {
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
-            return defaultValue;
+            throw new IllegalArgumentException(
+                    "Параметр '" + name + "' должен быть целым числом: " + value, e);
         }
     }
 }

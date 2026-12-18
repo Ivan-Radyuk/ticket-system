@@ -81,6 +81,14 @@ pipeline {
         }
 
 
+        stage('Reliability Testing') {
+            steps {
+                echo 'Stage: Reliability Testing -> mvn -B test -Dtest=Reliability*Test'
+                bat 'chcp 65001 >nul & mvn -B test -Dtest=Reliability*Test'
+            }
+        }
+
+
         stage('Package') {
             steps {
                 bat 'chcp 65001 >nul & mvn -B package -DskipTests'

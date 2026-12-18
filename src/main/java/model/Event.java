@@ -39,20 +39,30 @@ public class Event {
         return availableSeats > 0;
     }
 
-    /** Уменьшает количество доступных мест (при покупке билета). */
+    /** Уменьшает количество доступных мест на один билет. */
     public void decrementSeats() {
-        if (availableSeats > 0) {
-            availableSeats--;
+        decrementSeats(1);
+    }
+
+    /** Уменьшает количество доступных мест на число купленных билетов. */
+    public void decrementSeats(int count) {
+        if (count > 0) {
+            availableSeats = Math.max(0, availableSeats - count);
         }
     }
 
+    /** Увеличивает количество доступных мест на один билет. */
+    public void incrementSeats() {
+        incrementSeats(1);
+    }
+
     /**
-     * Увеличивает количество доступных мест (при отмене билета).
+     * Увеличивает количество доступных мест на число отменённых билетов.
      * Не превышает totalSeats.
      */
-    public void incrementSeats() {
-        if (availableSeats < totalSeats) {
-            availableSeats++;
+    public void incrementSeats(int count) {
+        if (count > 0) {
+            availableSeats = Math.min(totalSeats, availableSeats + count);
         }
     }
 

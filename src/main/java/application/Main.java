@@ -8,6 +8,7 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import model.*;
 import monitoring.ApplicationMetrics;
 import monitoring.MetricsHttpServer;
+import notification.FailingNotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import repository.*;
@@ -138,6 +139,33 @@ public final class Main {
                     e.getMessage());
         }
 
+        // Сценарий 6 (ошибка входных данных): отрицательное количество
+        // билетов отклоняется, состояние мероприятия не изменяется → WARN.
+        int seatsBeforeInvalid = concert.getAvailableSeats();
+        try {
+            service.buyTickets(concert, anna, -2);
+        } catch (IllegalArgumentException e) {
+            LOG.error("Сценарий 6: некорректное количество билетов отклонено - {}",
+                    e.getMessage());
+        }
+        LOG.info("Сценарий 6: свободных мест до={}, после неудачной операции={}",
+                seatsBeforeInvalid, concert.getAvailableSeats());
+
+        // Сценарий 7 (моделирование отказа зависимости): служба уведомлений
+        // недоступна, но основная операция покупки остаётся успешной.
+        Event notificationEvent =
+                new Event(4, "Notification Failure Demo", "2026-12-25", 5);
+        eventRepo.save(notificationEvent);
+        TicketService serviceWithFailingNotification = new TicketService(
+                ticketRepo, eventRepo, metrics, config,
+                new FailingNotificationService());
+        Ticket notifiedTicket = serviceWithFailingNotification.buyTicket(
+                notificationEvent, aleksandr);
+        LOG.info("Сценарий 7: покупка завершена несмотря на отказ уведомления: "
+                        + "ticketId={}, статус={}, свободных мест={}",
+                notifiedTicket.getId(), notifiedTicket.getStatus(),
+                notificationEvent.getAvailableSeats());
+
         LOG.info("Приложение запущено. Метрики обновляются при каждой операции.");
         if (runSeconds > 0) {
             LOG.info("Работа в течение {} с, затем остановка", runSeconds);
@@ -166,6 +194,22 @@ public final class Main {
         Customer customer = new Customer(100, "Verifier", "verifier@mail.ru");
         int orderLimit = config.getMaxTicketsPerOrder();
         int eventLimit = config.getTicketsPerEvent();
+
+        int seatsBefore = event.getAvailableSeats();
+        try {
+            ticketService.buyTickets(event, customer, 0);
+            LOG.error("VERIFY-RESULT: FAILED - нулевой заказ не отклонён");
+            return 1;
+        } catch (IllegalArgumentException e) {
+            LOG.info("Проверка нулевого заказа: ожидаемая ошибка - {}",
+                    e.getMessage());
+        }
+        if (event.getAvailableSeats() != seatsBefore) {
+            LOG.error("VERIFY-RESULT: FAILED - состояние изменилось после "
+                    + "неудачной операции: было {}, стало {}",
+                    seatsBefore, event.getAvailableSeats());
+            return 1;
+        }
 
         try {
             ticketService.buyTickets(event, customer, orderLimit + 1);

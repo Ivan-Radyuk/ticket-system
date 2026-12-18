@@ -20,7 +20,7 @@
       "description": "application_operations_total - общее количество выполненных операций",
       "gridPos": {
         "h": 5,
-        "w": 5,
+        "w": 4,
         "x": 0,
         "y": 0
       },
@@ -80,8 +80,8 @@
       "description": "application_operations_success_total - успешно завершённые операции",
       "gridPos": {
         "h": 5,
-        "w": 5,
-        "x": 5,
+        "w": 4,
+        "x": 4,
         "y": 0
       },
       "targets": [
@@ -132,7 +132,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Ошибок",
+      "title": "Неуспешных операций",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -140,8 +140,8 @@
       "description": "application_operations_error_total - операции, завершившиеся ошибкой",
       "gridPos": {
         "h": 5,
-        "w": 5,
-        "x": 10,
+        "w": 4,
+        "x": 8,
         "y": 0
       },
       "targets": [
@@ -192,6 +192,66 @@
     {
       "id": 4,
       "type": "stat",
+      "title": "Ошибок приложения",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "application_errors_total - все обнаруженные ошибки, включая сбои уведомлений",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "application_errors_total",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
       "title": "Продано билетов",
       "datasource": {
         "type": "prometheus",
@@ -200,8 +260,8 @@
       "description": "application_tickets_sold_total - индивидуальная метрика предметной области",
       "gridPos": {
         "h": 5,
-        "w": 5,
-        "x": 15,
+        "w": 4,
+        "x": 16,
         "y": 0
       },
       "targets": [
@@ -250,14 +310,14 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "stat",
       "title": "Отклонено покупок",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "application_tickets_rejected_total - попытки купить уже занятое место",
+      "description": "application_tickets_rejected_total - отклонённые попытки покупки",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -310,7 +370,127 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
+      "type": "stat",
+      "title": "Отказов уведомлений",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "application_notifications_failed_total - ошибки дополнительной операции уведомления",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "expr": "application_notifications_failed_total",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Доля успешных операций",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Соотношение успешных и неуспешных операций",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 4,
+        "y": 5
+      },
+      "targets": [
+        {
+          "expr": "application_operations_success_total / (application_operations_success_total + application_operations_error_total)",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
       "type": "timeseries",
       "title": "Операции во времени",
       "datasource": {
@@ -322,7 +502,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 5
+        "y": 10
       },
       "targets": [
         {
@@ -343,7 +523,7 @@
         },
         {
           "expr": "application_operations_error_total",
-          "legendFormat": "ошибок",
+          "legendFormat": "неуспешных операций",
           "refId": "C",
           "format": "time_series",
           "instant": false,
@@ -419,7 +599,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 10,
       "type": "timeseries",
       "title": "Продолжительность операций (секунды)",
       "datasource": {
@@ -431,7 +611,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 5
+        "y": 10
       },
       "targets": [
         {
@@ -520,7 +700,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 11,
       "type": "timeseries",
       "title": "Продажи билетов во времени",
       "datasource": {
@@ -532,7 +712,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 18
       },
       "targets": [
         {
@@ -629,25 +809,33 @@
       }
     },
     {
-      "id": 9,
+      "id": 12,
       "type": "timeseries",
-      "title": "Ошибки во времени",
+      "title": "Ошибки и отказы во времени (ЛР №9)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Рост счётчиков ошибок при ошибочных сценариях",
+      "description": "Рост счётчиков ошибок, отказов и сбоев зависимостей",
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 13
+        "y": 18
       },
       "targets": [
         {
-          "expr": "application_operations_error_total",
-          "legendFormat": "ошибок",
+          "expr": "application_errors_total",
+          "legendFormat": "ошибок приложения",
           "refId": "A",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "expr": "application_operations_error_total",
+          "legendFormat": "неуспешных операций",
+          "refId": "B",
           "format": "time_series",
           "instant": false,
           "range": true
@@ -655,7 +843,15 @@
         {
           "expr": "application_tickets_rejected_total",
           "legendFormat": "отклонено покупок",
-          "refId": "B",
+          "refId": "C",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "expr": "application_notifications_failed_total",
+          "legendFormat": "отказов уведомлений",
+          "refId": "D",
           "format": "time_series",
           "instant": false,
           "range": true
@@ -736,7 +932,8 @@
     "ticket-system",
     "monitoring",
     "prometheus",
-    "ЛР-6"
+    "reliability",
+    "ЛР-9"
   ],
   "templating": {
     "list": []
