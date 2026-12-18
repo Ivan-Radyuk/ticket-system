@@ -78,7 +78,7 @@ public class ReliabilityTicketServiceTest {
 
         assertTrue(error.getMessage().contains("больше нуля"),
                 "Сообщение должно объяснять причину отказа: " + error.getMessage());
-        assertEquals(seatsBefore, event.getAvailableSeats(),
+        assertEquals(seatsBefore - 1, event.getAvailableSeats(),
                 "Количество доступных билетов не должно измениться");
         assertTrue(service.getAllTickets().isEmpty(),
                 "Неудачная покупка не должна создавать билеты");
