@@ -129,19 +129,25 @@ pipeline {
                     bat "chcp 65001 >nul & if not exist \"${deployDir}\\backup\" mkdir \"${deployDir}\\backup\""
 
                     // 4. Сохранение предыдущей версии перед заменой
-                    bat "chcp 65001 >nul & if exist \"${deployDir}\\application.jar\" copy /Y \"${deployDir}\\application.jar\" \"${deployDir}\\backup\\previous-application.jar\""
+                    bat "chcp 65001 >nul & if exist \"${deployDir}\\application.jar\" copy /Y \"${deployDir}\\application.jar\" \"${deployDir}\\backup\\previous-application.jar\" >nul"
                     bat "chcp 65001 >nul & if exist \"${deployDir}\\backup\\previous-application.jar\" (echo PREVIOUS_VERSION_SAVED) else (echo NO_PREVIOUS_VERSION_YET)"
 
                     // 5. Размещение новой версии
-                    bat "chcp 65001 >nul & copy /Y \"${jar}\" \"${deployDir}\\application.jar\""
+                    bat "chcp 65001 >nul & copy /Y \"${jar}\" \"${deployDir}\\application.jar\" >nul"
+                    echo "Новая версия скопирована в ${deployDir}\\application.jar"
 
                     // 6. Копирование конфигураций (отдельно от JAR)
-                    bat "chcp 65001 >nul & copy /Y \"config\\dev.properties\" \"${deployDir}\\config\\dev.properties\""
-                    bat "chcp 65001 >nul & copy /Y \"config\\test.properties\" \"${deployDir}\\config\\test.properties\""
+                    bat "chcp 65001 >nul & copy /Y \"config\\dev.properties\" \"${deployDir}\\config\\dev.properties\" >nul"
+                    bat "chcp 65001 >nul & copy /Y \"config\\test.properties\" \"${deployDir}\\config\\test.properties\" >nul"
+                    echo "Конфигурации dev.properties и test.properties скопированы"
 
                     // 7. Контроль состояния каталога развёртывания
-                    bat "chcp 65001 >nul & certutil -hashfile \"${deployDir}\\application.jar\" SHA256"
-                    bat "chcp 65001 >nul & dir \"${deployDir}\""
+                    // Выводим только ASCII-строку с хешем: локализованные сообщения
+                    // certutil/dir/copy на русской Windows приходят в cp866 и портят
+                    // консоль Jenkins (кракозябры), поэтому их вывод подавляем.
+                    bat "chcp 65001 >nul & powershell -NoProfile -Command \"(Get-FileHash -LiteralPath '${deployDir}\\application.jar' -Algorithm SHA256).Hash\""
+                    echo "Содержимое ${deployDir}:"
+                    bat "chcp 65001 >nul & dir /B \"${deployDir}\""
                 }
             }
         }
@@ -164,7 +170,7 @@ pipeline {
                     } catch (err) {
                         echo "=== Проверка не пройдена - выполняется откат на предыдущую версию ==="
                         bat "chcp 65001 >nul & type \"${log}\""
-                        bat "chcp 65001 >nul & if exist \"${deployDir}\\backup\\previous-application.jar\" (copy /Y \"${deployDir}\\backup\\previous-application.jar\" \"${deployDir}\\application.jar\" & echo ROLLBACK_OK) else (echo ROLLBACK_IMPOSSIBLE_NO_PREVIOUS_VERSION & exit /b 1)"
+                        bat "chcp 65001 >nul & if exist \"${deployDir}\\backup\\previous-application.jar\" (copy /Y \"${deployDir}\\backup\\previous-application.jar\" \"${deployDir}\\application.jar\" >nul & echo ROLLBACK_OK) else (echo ROLLBACK_IMPOSSIBLE_NO_PREVIOUS_VERSION & exit /b 1)"
                         throw err
                     }
                 }
