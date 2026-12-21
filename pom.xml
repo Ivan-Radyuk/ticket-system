@@ -109,7 +109,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>application.BrockeMain</mainClass>
+                            <mainClass>application.Main</mainClass>
                         </manifest>
                     </archive>
                 </configuration>
@@ -165,7 +165,7 @@
                             <transformers>
                                 <transformer
                                     implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>application.BrockeMain</mainClass>
+                                    <mainClass>application.Main</mainClass>
                                 </transformer>
                                 <transformer
                                     implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
@@ -180,7 +180,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>application.BrockeMain</mainClass>
+                    <mainClass>application.Main</mainClass>
                 </configuration>
             </plugin>
 
