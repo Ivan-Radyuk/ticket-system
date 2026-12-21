@@ -180,7 +180,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>application.Main</mainClass>
+                    <mainClass>application.MainMainMainMainMain</mainClass>
                 </configuration>
             </plugin>
 
