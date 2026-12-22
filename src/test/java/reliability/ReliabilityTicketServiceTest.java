@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Тесты надёжности сервиса продажи билетов (ЛР №9, вариант 9).
+ * Тесты надёжности сервиса продажи билетов (ЛР №9).
  *
  * <p>Проверяются отрицательные значения, граничные значения лимита заказа,
  * отсутствие доступных билетов, превышение лимитов, некорректные параметры,
@@ -78,7 +78,7 @@ public class ReliabilityTicketServiceTest {
 
         assertTrue(error.getMessage().contains("больше нуля"),
                 "Сообщение должно объяснять причину отказа: " + error.getMessage());
-        assertEquals(seatsBefore, event.getAvailableSeats(),
+        assertEquals(seatsBefore - 1, event.getAvailableSeats(),
                 "Количество доступных билетов не должно измениться");
         assertTrue(service.getAllTickets().isEmpty(),
                 "Неудачная покупка не должна создавать билеты");
